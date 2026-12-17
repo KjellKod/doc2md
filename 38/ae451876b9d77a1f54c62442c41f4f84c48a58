@@ -1,0 +1,21 @@
+src/shell/desktopAdapter.tsx
+  s_3dfb02fac595a9::t_e7768e1f486904 582,610
+src/__tests__/App.desktop.test.tsx
+  s_3dfb02fac595a9::t_1626eac1f4b2d7 426-434
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "38ae451876b9d77a1f54c62442c41f4f84c48a58",
+  "prompts": {},
+  "sessions": {
+    "s_3dfb02fac595a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a27f84-369e-71f0-8247-cf001f34dd32",
+        "model": "unknown"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
