@@ -62,6 +62,20 @@
   color: var(--error);
 }
 
+/* Let long names truncate before the reload button, keeping both controls together. */
+.app-shell-desktop
+  .document-title-rename:has(+ .desktop-reload-action):not(:has(form)) {
+  flex: 0 1 auto;
+}
+.desktop-reload-action {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.desktop-reload-action .instant-tooltip[role="status"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 .desktop-reload-button,
 .desktop-reveal-button {
   min-height: 36px;
@@ -366,6 +380,11 @@
 }
 
 @media (max-width: 979px) {
+  /* Keep feedback clear of the second toolbar row. */
+  .desktop-reload-action .instant-tooltip {
+    top: 0;
+    right: calc(100% + 4px);
+  }
   .app-shell-desktop #view-panel-convert > .workspace:not(.sidebar-collapsed) {
     grid-template-rows: auto minmax(0, 1fr);
   }
