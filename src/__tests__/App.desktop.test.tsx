@@ -3373,6 +3373,42 @@ describe("App desktop bridge", () => {
     expect(screen.queryByText(/^Saved ·/)).not.toBeInTheDocument();
   });
 
+  it("uses the latest reload when toolbar and native reads overlap", async () => {
+    const first = createDeferred<ShellResult<ShellFile>>();
+    const second = createDeferred<ShellResult<ShellFile>>();
+    const file = {
+      ok: true,
+      kind: "markdown",
+      path: "/mock/Notes.md",
+      lineEnding: "lf",
+      content: "# Original",
+      mtimeMs: 1,
+    } as const;
+    installMockShell({
+      openFile: vi
+        .fn()
+        .mockResolvedValueOnce(file)
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise),
+    });
+    render(<DesktopApp />);
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.open));
+    await screen.findByRole("heading", { name: "Original" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.reload));
+    await act(async () =>
+      first.resolve({ ...file, content: "# Older", mtimeMs: 2 }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Original" }),
+    ).toBeInTheDocument();
+    await act(async () =>
+      second.resolve({ ...file, content: "# Latest", mtimeMs: 3 }),
+    );
+    expect(screen.getByRole("heading", { name: "Latest" })).toBeInTheDocument();
+  });
+
   it("keeps edits made while a disk reload is pending", async () => {
     const pending = createDeferred<ShellResult<ShellFile>>();
     const file = {

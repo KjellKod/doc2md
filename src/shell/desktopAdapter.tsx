@@ -362,6 +362,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
   const saveState = useDesktopSaveState(isDesktop);
   const { theme, setTheme } = useTheme();
   const saveInFlightRef = useRef(false);
+  const latestReloadRef = useRef(new Map<string, symbol>());
   const recentOpenInFlightPathsRef = useRef<Set<string>>(new Set());
   const settingsPopoverRef = useRef<HTMLDivElement>(null);
   const restoredThemeRef = useRef<Theme | null>(null);
@@ -2218,6 +2219,8 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       return;
 
     setReloaded(null);
+    const request = Symbol();
+    latestReloadRef.current.set(entry.id, request);
     let result: ShellResult<ShellFile>;
     try {
       result = path ? await shell.openFile({ path }) : await shell.openFile();
@@ -2230,7 +2233,11 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       };
     }
 
-    // A read can outlive edits, a save, another reload, or the document itself.
+    // Only the most recent request for this document can replace its contents.
+    if (latestReloadRef.current.get(entry.id) !== request) return;
+    latestReloadRef.current.delete(entry.id);
+
+    // A read can outlive edits, a save, or the document itself.
     const live = entriesRef.current.find((item) => item.id === entry.id);
     if (
       !live ||
