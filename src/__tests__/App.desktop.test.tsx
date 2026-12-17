@@ -3394,7 +3394,7 @@ describe("App desktop bridge", () => {
     expect(screen.getByText(/Reload cancelled/)).toBeInTheDocument();
   });
 
-  it("reloads a conflicted file through the current-session openFile path", async () => {
+  it("keeps conflict actions available after a failed reload until retry succeeds", async () => {
     const openFile = vi
       .fn()
       .mockResolvedValueOnce({
@@ -3404,6 +3404,16 @@ describe("App desktop bridge", () => {
         content: "local",
         mtimeMs: 40,
         lineEnding: "lf" as const,
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "error",
+        message: "Read failed",
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "permission-needed",
+        message: "Grant access",
       })
       .mockResolvedValueOnce({
         ok: true as const,
@@ -3432,6 +3442,13 @@ describe("App desktop bridge", () => {
     );
     window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.save));
     await screen.findByText("File changed on disk.");
+    for (const notice of [/Read failed/, /Grant access/]) {
+      fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      expect(screen.getByText("File changed on disk.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Overwrite" })).toBeEnabled();
+      expect(screen.getByText("local")).toBeInTheDocument();
+    }
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
 
     await waitFor(() =>
@@ -3441,6 +3458,8 @@ describe("App desktop bridge", () => {
     );
     expect(await screen.findByText("disk")).toBeInTheDocument();
 
+    expect(screen.queryByText("File changed on disk.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Grant access/)).not.toBeInTheDocument();
     cleanupShell();
   });
 

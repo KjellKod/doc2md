@@ -2254,8 +2254,9 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
     )
       return;
 
-    clearDocumentProblem(entry.id);
     if (result.ok) {
+      // A different file type cannot safely be overwritten as Markdown.
+      clearDocumentProblem(entry.id);
       console.error(
         activePendingConflict
           ? "conflict-reload received non-markdown kind"
@@ -2306,12 +2307,10 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
 
   const handleCancelConflict = useCallback(() => {
     if (selectedEntryId) {
-      setPendingConflicts((current) => {
-        return omitRecordKey(current, selectedEntryId);
-      });
+      clearDocumentProblem(selectedEntryId);
       setEntryDesktopSaveState(selectedEntryId, "edited");
     }
-  }, [selectedEntryId, setEntryDesktopSaveState]);
+  }, [clearDocumentProblem, selectedEntryId, setEntryDesktopSaveState]);
 
   const nativeMenuHandlers = {
     onNew: handleNewDocument,
@@ -2765,7 +2764,8 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
               Cancel
             </button>
           </div>
-        ) : visibleDesktopNotice.kind === "permission-needed" ? (
+        ) : null}
+        {visibleDesktopNotice.kind === "permission-needed" ? (
           <span>Permission needed: {visibleDesktopNotice.message}</span>
         ) : visibleDesktopNotice.kind === "error" ? (
           <span>{visibleDesktopNotice.message}</span>
