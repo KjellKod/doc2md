@@ -423,6 +423,15 @@ describe("App desktop bridge", () => {
       "Saved",
     );
 
+    expect(screen.getByText("Reloaded")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Edit markdown" }), {
+      target: { value: "# Next edit" },
+    });
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.save));
+    await screen.findByText(/^Saved ·/);
+    expect(screen.queryByText("Reloaded")).not.toBeInTheDocument();
+
     cleanupShell();
   });
 

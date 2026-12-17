@@ -579,6 +579,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       }));
     }
 
+    setReloaded(null);
     activeEntryIdRef.current = selectedEntryId;
     saveState.restore(
       selectedEntryId ? (entrySaveStates[selectedEntryId] ?? "saved") : "saved",
@@ -606,6 +607,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       setEntrySaveStates((current) => ({ ...current, [entryId]: nextState }));
 
       if (activeEntryIdRef.current === entryId) {
+        if (nextState !== "saved") setReloaded(null);
         saveState.restore(nextState);
       }
     },
