@@ -1,0 +1,22 @@
+src/__tests__/App.desktop.test.tsx
+  s_a447a8b52fb869::t_be43926b9c3d09 3376-3403,3405-3411
+  s_a447a8b52fb869::t_7fcc7d76cf8faa 3404
+src/shell/desktopAdapter.tsx
+  s_a447a8b52fb869::t_5fb6111bd8a261 365,2222-2223,2236-2240
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "15004e07b659bde9b8f8301c905a05036e609e3c",
+  "prompts": {},
+  "sessions": {
+    "s_a447a8b52fb869": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f84-369e-71f0-8247-cf001f34dd32",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
