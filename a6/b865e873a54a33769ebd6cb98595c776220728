@@ -1,0 +1,25 @@
+tests/unit/test_release_polar_configuration.py
+  s_8cdb7c38b65307::t_d4e42e8bc29198 28,103-117
+  s_8cdb7c38b65307::t_af25e3d2a51f28 118
+apps/macos/README.md
+  s_8cdb7c38b65307::t_fe13884e8ecbc6 167-168
+scripts/build-mac-app.sh
+  s_8cdb7c38b65307::t_44f9acbb09cff6 261-262
+  s_8cdb7c38b65307::t_fe13884e8ecbc6 260,263
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a6b865e873a54a33769ebd6cb98595c776220728",
+  "prompts": {},
+  "sessions": {
+    "s_8cdb7c38b65307": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0735b-5b1d-7b70-8f60-4a5c89fddab8",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
