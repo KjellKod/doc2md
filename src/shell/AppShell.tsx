@@ -139,6 +139,7 @@ export type AppShellProps = {
   settingsContent?: ReactNode;
   settingsActions?: ReactNode;
   documentTitle?: string;
+  documentTitleAction?: ReactNode;
   renameDisabled?: boolean;
 
   // Typed component props: AppShell owns the DropZone render while adapters
@@ -340,6 +341,7 @@ export default function AppShell(props: AppShellProps) {
           disabled={props.renameDisabled}
         />
       ) : null}
+      {convertPageActive && selectedEntry && props.documentTitleAction}
     </>
   );
   const settingsContent = (

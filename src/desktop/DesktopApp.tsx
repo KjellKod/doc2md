@@ -57,6 +57,7 @@ function DesktopAppContent() {
       settingsContent={adapter.settingsContent}
       settingsActions={adapter.settingsActions}
       documentTitle={adapter.documentTitle}
+      documentTitleAction={adapter.documentTitleAction}
       renameDisabled={adapter.renameDisabled}
       dropZoneProps={adapter.dropZoneProps}
       fileListProps={adapter.fileListProps}

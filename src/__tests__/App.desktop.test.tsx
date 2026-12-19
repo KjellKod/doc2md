@@ -45,6 +45,14 @@ function openSettings() {
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
 }
 
+function reloadFromSettings() {
+  openSettings();
+  const settings = screen.getByRole("dialog", { name: "Settings" });
+  fireEvent.click(
+    within(settings).getByRole("button", { name: "Reload from disk" }),
+  );
+}
+
 // `findByRole` races with auto-collapse: after a file opens, the file-list
 // buttons exist briefly, then auto-collapse hides them. Two-step approach:
 // (1) wait for the rail OR the file button (whichever appears),
@@ -399,8 +407,9 @@ describe("App desktop bridge", () => {
     window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.open));
     await screen.findByRole("heading", { name: "Local" });
 
-    openSettings();
-    fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
+    const reload = screen.getByRole("button", { name: "Reload from disk" });
+    expect(reload).toHaveAttribute("aria-keyshortcuts", "Meta+R");
+    fireEvent.click(reload);
 
     await waitFor(() =>
       expect(openFile).toHaveBeenLastCalledWith({
@@ -413,6 +422,15 @@ describe("App desktop bridge", () => {
     expect(screen.getByLabelText("Desktop file status")).toHaveTextContent(
       "Saved",
     );
+
+    expect(screen.getByText("Reloaded")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Edit markdown" }), {
+      target: { value: "# Next edit" },
+    });
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.save));
+    await screen.findByText(/^Saved ·/);
+    expect(screen.queryByText("Reloaded")).not.toBeInTheDocument();
 
     cleanupShell();
   });
@@ -457,8 +475,7 @@ describe("App desktop bridge", () => {
       window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.open));
       await screen.findByRole("heading", { name: "Local" });
 
-      openSettings();
-      fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
+      reloadFromSettings();
 
       expect(await screen.findByText(notice)).toBeInTheDocument();
 
@@ -496,8 +513,7 @@ describe("App desktop bridge", () => {
     fireEvent.change(screen.getByRole("textbox", { name: "Edit markdown" }), {
       target: { value: "# Local edit" },
     });
-    openSettings();
-    fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
+    reloadFromSettings();
 
     expect(confirmSpy).toHaveBeenCalledWith(
       "Reload from disk and discard unsaved changes?",
@@ -508,8 +524,7 @@ describe("App desktop bridge", () => {
     );
 
     confirmSpy.mockReturnValueOnce(true);
-    openSettings();
-    fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
+    reloadFromSettings();
 
     await waitFor(() =>
       expect(openFile).toHaveBeenLastCalledWith({
@@ -3314,7 +3329,117 @@ describe("App desktop bridge", () => {
     cleanupShell();
   });
 
-  it("reloads a conflicted file through the current-session openFile path", async () => {
+  it("protects unsaved edits when reloading from the conflict banner", async () => {
+    const path = "/mock/Notes.md";
+    const file = { ok: true, kind: "markdown", path, lineEnding: "lf" };
+    const openFile = vi
+      .fn()
+      .mockResolvedValueOnce({ ...file, content: "# Original", mtimeMs: 1 })
+      .mockResolvedValueOnce({ ...file, content: "# External", mtimeMs: 2 });
+    installMockShell({
+      openFile,
+      saveFile: async () => ({
+        ok: false,
+        code: "conflict",
+        path,
+        actualMtimeMs: 2,
+      }),
+    });
+    const confirm = vi
+      .spyOn(window, "confirm")
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    render(<DesktopApp />);
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.open));
+    await screen.findByRole("heading", { name: "Original" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const editor = screen.getByRole("textbox", { name: "Edit markdown" });
+    fireEvent.change(editor, { target: { value: "# My changes" } });
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.save));
+    const reload = await screen.findByRole("button", { name: "Reload" });
+
+    fireEvent.click(reload);
+    expect(confirm).toHaveBeenCalledWith(
+      "Reload from disk and discard unsaved changes?",
+    );
+    expect(openFile).toHaveBeenCalledTimes(1);
+    expect(editor).toHaveValue("# My changes");
+    expect(screen.getByText("File changed on disk.")).toBeInTheDocument();
+
+    fireEvent.click(reload);
+    await waitFor(() => expect(editor).toHaveValue("# External"));
+    expect(screen.queryByText("File changed on disk.")).not.toBeInTheDocument();
+    expect(screen.getByText("Reloaded")).toBeInTheDocument();
+    expect(screen.queryByText(/^Saved ·/)).not.toBeInTheDocument();
+  });
+
+  it("uses the latest reload when toolbar and native reads overlap", async () => {
+    const first = createDeferred<ShellResult<ShellFile>>();
+    const second = createDeferred<ShellResult<ShellFile>>();
+    const file = {
+      ok: true,
+      kind: "markdown",
+      path: "/mock/Notes.md",
+      lineEnding: "lf",
+      content: "# Original",
+      mtimeMs: 1,
+    } as const;
+    installMockShell({
+      openFile: vi
+        .fn()
+        .mockResolvedValueOnce(file)
+        .mockReturnValueOnce(first.promise)
+        .mockReturnValueOnce(second.promise),
+    });
+    render(<DesktopApp />);
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.open));
+    await screen.findByRole("heading", { name: "Original" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Reload from disk" }));
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.reload));
+    await act(async () =>
+      first.resolve({ ...file, content: "# Older", mtimeMs: 2 }),
+    );
+    expect(
+      screen.getByRole("heading", { name: "Original" }),
+    ).toBeInTheDocument();
+    await act(async () =>
+      second.resolve({ ...file, content: "# Latest", mtimeMs: 3 }),
+    );
+    expect(screen.getByRole("heading", { name: "Latest" })).toBeInTheDocument();
+  });
+
+  it("keeps edits made while a disk reload is pending", async () => {
+    const pending = createDeferred<ShellResult<ShellFile>>();
+    const file = {
+      ok: true,
+      kind: "markdown",
+      path: "/mock/Notes.md",
+      lineEnding: "lf",
+      content: "# Original",
+      mtimeMs: 1,
+    } as const;
+    installMockShell({
+      openFile: vi
+        .fn()
+        .mockResolvedValueOnce(file)
+        .mockReturnValueOnce(pending.promise),
+    });
+    render(<DesktopApp />);
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.open));
+    await screen.findByRole("heading", { name: "Original" });
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.reload));
+    const editor = screen.getByRole("textbox", { name: "Edit markdown" });
+    fireEvent.change(editor, { target: { value: "# New edit" } });
+    await act(async () =>
+      pending.resolve({ ...file, content: "# External", mtimeMs: 2 }),
+    );
+    expect(editor).toHaveValue("# New edit");
+    expect(screen.getByText(/Reload cancelled/)).toBeInTheDocument();
+  });
+
+  it("keeps conflict actions available after a failed reload until retry succeeds", async () => {
     const openFile = vi
       .fn()
       .mockResolvedValueOnce({
@@ -3324,6 +3449,16 @@ describe("App desktop bridge", () => {
         content: "local",
         mtimeMs: 40,
         lineEnding: "lf" as const,
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "error",
+        message: "Read failed",
+      })
+      .mockResolvedValueOnce({
+        ok: false,
+        code: "permission-needed",
+        message: "Grant access",
       })
       .mockResolvedValueOnce({
         ok: true as const,
@@ -3352,6 +3487,13 @@ describe("App desktop bridge", () => {
     );
     window.dispatchEvent(new CustomEvent(NATIVE_MENU_EVENTS.save));
     await screen.findByText("File changed on disk.");
+    for (const notice of [/Read failed/, /Grant access/]) {
+      fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      expect(screen.getByText("File changed on disk.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Overwrite" })).toBeEnabled();
+      expect(screen.getByText("local")).toBeInTheDocument();
+    }
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
 
     await waitFor(() =>
@@ -3361,6 +3503,8 @@ describe("App desktop bridge", () => {
     );
     expect(await screen.findByText("disk")).toBeInTheDocument();
 
+    expect(screen.queryByText("File changed on disk.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Grant access/)).not.toBeInTheDocument();
     cleanupShell();
   });
 
