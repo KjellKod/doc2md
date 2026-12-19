@@ -134,6 +134,9 @@ struct LicenseWindow: View {
         }
         .padding(20)
         .frame(width: 520)
+        // Preserve wrapped paragraphs when AppKit sizes the hosting window,
+        // including when a recovery message appears after activation.
+        .fixedSize(horizontal: false, vertical: true)
         .confirmationDialog(
             confirmationTitle,
             isPresented: confirmationIsPresented,

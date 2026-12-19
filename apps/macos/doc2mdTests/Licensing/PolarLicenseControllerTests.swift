@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 
 @MainActor
@@ -6,6 +7,47 @@ final class PolarLicenseControllerTests: XCTestCase {
     private let organizationID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let day: TimeInterval = 24 * 60 * 60
+
+    func testLicenseWindowGrowsToShowFullConfigurationRecoveryMessage() async {
+        let controller = makeController(
+            client: ScriptedPolarClient(),
+            repository: InMemoryPolarRepository(),
+            configuration: PolarLicenseConfiguration(organizationID: nil)
+        )
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 360),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        let view = NSHostingView(rootView: LicenseWindow(licenseController: controller))
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        view.layoutSubtreeIfNeeded()
+        let initialHeight = view.frame.height
+
+        _ = await controller.activate(key: "test-key")
+
+        try? await Task.sleep(nanoseconds: 100_000_000)
+        view.layoutSubtreeIfNeeded()
+        let recoveryHeight = view.frame.height
+        // At the dialog's 520pt width this recovery paragraph needs at least
+        // two lines, plus the 16pt stack gap. A one-line ellipsis must not fit.
+        let twoLines = floor(NSFont.systemFont(ofSize: NSFont.systemFontSize).boundingRectForFont.height) * 2
+        XCTAssertGreaterThanOrEqual(recoveryHeight - initialHeight, twoLines + 16)
+        XCTAssertEqual(view.frame.width, 520)
+        if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let image = NSImage(size: view.bounds.size)
+            image.addRepresentation(bitmap)
+            let attachment = XCTAttachment(image: image)
+            attachment.name = "License configuration recovery"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        window.close()
+    }
 
     func testActivationIsSingleFlightAndPublishesLicensedSnapshot() async {
         let log = OperationLog()

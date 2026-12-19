@@ -156,6 +156,8 @@ Help-menu third-party items have been removed: there is no longer an `Acknowledg
 
 The Help menu now hosts the licensing/status workflow items (relocated from the `doc2md` app menu): `Enter License...`, a `Monthly Update Checks` toggle, and `Check for Updates...`.
 
+The License window grows vertically to show its full status and recovery messages, including errors that appear after an activation attempt.
+
 Polar activation uses a public organization UUID supplied at build time. It is not a credential. For direct Xcode builds, pass the setting as an assignment:
 
 ```bash
