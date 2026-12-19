@@ -4,6 +4,13 @@ import XCTest
 final class PolarLicensePresentationTests: XCTestCase {
     private let expiry = Date(timeIntervalSince1970: 1_800_000_000)
 
+    func testActiveLicenseWithoutExpiryThanksTheSupporter() {
+        XCTAssertEqual(
+            LicensePresentation.details(for: .licensed(LicenseEntitlement(expiresAt: nil))),
+            "License active. Thanks for supporting doc2md."
+        )
+    }
+
     func testPolarLicensedAndGraceCopyUsesExpiryWithoutEmptyClaims() {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -13,7 +20,7 @@ final class PolarLicensePresentationTests: XCTestCase {
 
         XCTAssertEqual(
             LicensePresentation.details(for: .licensed(entitlement), dateFormatter: formatter),
-            "Your Polar license is active through 2027-01-15."
+            "License active. Thanks for supporting doc2md. Active through 2027-01-15."
         )
         XCTAssertEqual(
             LicensePresentation.details(for: .grace(entitlement), dateFormatter: formatter),
