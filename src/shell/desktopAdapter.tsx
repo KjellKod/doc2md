@@ -20,8 +20,14 @@
 // not React.
 
 import type { KeyboardEvent, ReactNode } from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Settings } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { RotateCw, Settings } from "lucide-react";
 import type { DropZoneProps } from "../components/DropZone";
 import ThemeToggle from "../components/ThemeToggle";
 import type { WorkingModeBarProps } from "../components/WorkingModeBar";
@@ -105,6 +111,8 @@ function reloadFailureMessage(message: string) {
 }
 
 type DesktopFileMetadata = {
+  // Save status alone cannot distinguish a clean conflict from unsaved edits.
+  savedMarkdown: string;
   path: string;
   mtimeMs: number;
   lineEnding: ShellLineEnding;
@@ -287,6 +295,7 @@ export type DesktopAppShellAdapter = {
   settingsContent: ReactNode;
   settingsActions: ReactNode;
   documentTitle: string;
+  documentTitleAction: ReactNode;
   renameDisabled: boolean;
   dropZoneProps: DropZoneProps;
   desktopStatusSlot: ReactNode;
@@ -353,6 +362,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
   const saveState = useDesktopSaveState(isDesktop);
   const { theme, setTheme } = useTheme();
   const saveInFlightRef = useRef(false);
+  const latestReloadRef = useRef(new Map<string, symbol>());
   const recentOpenInFlightPathsRef = useRef<Set<string>>(new Set());
   const settingsPopoverRef = useRef<HTMLDivElement>(null);
   const restoredThemeRef = useRef<Theme | null>(null);
@@ -392,6 +402,12 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
   const [entryLastSavedAt, setEntryLastSavedAt] = useState<
     Record<string, number>
   >({});
+  const [reloaded, setReloaded] = useState<{ entryId: string } | null>(null);
+  useEffect(() => {
+    if (!reloaded) return;
+    const timeout = window.setTimeout(() => setReloaded(null), 1800);
+    return () => window.clearTimeout(timeout);
+  }, [reloaded]);
   const [desktopFiles, setDesktopFiles] = useState<
     Record<string, DesktopFileMetadata>
   >({});
@@ -477,13 +493,10 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
     "",
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     entriesRef.current = entries;
-  }, [entries]);
-
-  useEffect(() => {
     desktopFilesRef.current = desktopFiles;
-  }, [desktopFiles]);
+  }, [entries, desktopFiles]);
 
   useEffect(() => {
     pendingConflictsRef.current = pendingConflicts;
@@ -567,6 +580,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       }));
     }
 
+    setReloaded(null);
     activeEntryIdRef.current = selectedEntryId;
     saveState.restore(
       selectedEntryId ? (entrySaveStates[selectedEntryId] ?? "saved") : "saved",
@@ -591,34 +605,20 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
 
   const setEntryDesktopSaveState = useCallback(
     (entryId: string, nextState: DesktopSaveState) => {
-      setEntrySaveStates((current) => {
-        const previous = current[entryId];
-        // Stamp lastSavedAt only on a real save-state transition INTO "saved"
-        // (edited → saved, saving → saved, conflict/error → saved). Do NOT
-        // stamp when an entry was already "saved" — switching between
-        // already-saved entries must not reset the relative-time pill.
-        if (
-          nextState === "saved" &&
-          previous !== undefined &&
-          previous !== "saved"
-        ) {
-          setEntryLastSavedAt((stamps) => ({
-            ...stamps,
-            [entryId]: Date.now(),
-          }));
-        }
-        return {
-          ...current,
-          [entryId]: nextState,
-        };
-      });
+      setEntrySaveStates((current) => ({ ...current, [entryId]: nextState }));
 
       if (activeEntryIdRef.current === entryId) {
+        if (nextState !== "saved") setReloaded(null);
         saveState.restore(nextState);
       }
     },
     [saveState],
   );
+
+  const recordSave = useCallback((entryId: string) => {
+    const now = Date.now();
+    setEntryLastSavedAt((current) => ({ ...current, [entryId]: now }));
+  }, []);
 
   const removeEntryScopedDesktopState = useCallback((entryIds: string[]) => {
     const idsToRemove = new Set(entryIds);
@@ -1296,6 +1296,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
               path: result.path,
               mtimeMs: result.mtimeMs,
               lineEnding: result.lineEnding,
+              savedMarkdown: result.content,
             },
           }));
           clearDocumentProblem(entryId);
@@ -1726,9 +1727,11 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
             [entry.id]: {
               path: result.path,
               mtimeMs: result.mtimeMs,
+              savedMarkdown: submittedMarkdown,
               lineEnding,
             },
           }));
+          recordSave(entry.id);
           setEntryDesktopSaveState(
             entry.id,
             markdownForEntry(liveEntry) === submittedMarkdown
@@ -1784,6 +1787,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       allowSessionSyncForPath,
       clearDocumentProblem,
       entrySaveStates,
+      recordSave,
       restoreCancelledSaveState,
       refreshPersistenceSettings,
       saveState,
@@ -1844,9 +1848,11 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
           [entry.id]: {
             path: result.path,
             mtimeMs: result.mtimeMs,
+            savedMarkdown: submittedMarkdown,
             lineEnding,
           },
         }));
+        recordSave(entry.id);
         setEntryDesktopSaveState(
           entry.id,
           markdownForEntry(liveEntry) === submittedMarkdown
@@ -1900,6 +1906,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
     allowSessionSyncForPath,
     clearDocumentProblem,
     entrySaveStates,
+    recordSave,
     restoreCancelledSaveState,
     refreshPersistenceSettings,
     saveState,
@@ -2007,6 +2014,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       await afterNextPaint();
       downloadEntry(selectedEntry);
       await keepBusyStateVisible();
+      recordSave(selectedEntry.id);
       setEntryDesktopSaveState(selectedEntry.id, "saved");
       saveState.markSaved();
     } catch (error) {
@@ -2014,7 +2022,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       saveState.markEdited();
       console.error("doc2md desktop hosted-save fallback failure", error);
     }
-  }, [saveState, selectedEntry, setEntryDesktopSaveState]);
+  }, [recordSave, saveState, selectedEntry, setEntryDesktopSaveState]);
 
   const effectiveSave = isDesktop ? handleSave : hostedHandleSave;
   const canSaveSelectedEntry = isDesktop
@@ -2102,8 +2110,11 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
           path: result.path,
           mtimeMs: result.mtimeMs,
           lineEnding: result.lineEnding,
+          savedMarkdown: result.content,
         },
       }));
+      setEntryLastSavedAt((current) => omitRecordKey(current, entry.id));
+      setReloaded({ entryId: entry.id });
       setEntryDesktopSaveState(entry.id, "saved");
       clearDocumentProblem(entry.id);
       clearDesktopProblem();
@@ -2156,8 +2167,11 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
     setEntryDesktopSaveState,
   ]);
 
-  const handleReloadSelectedDocument = useCallback(async () => {
-    if (!selectedEntry) {
+  const handleReloadSelectedDocument = async (
+    source: "disk" | "picker" = "disk",
+  ) => {
+    const entry = selectedEntry;
+    if (!entry) {
       setDesktopNotice({
         kind: "info",
         message: "Select a saved document before reloading it.",
@@ -2165,10 +2179,8 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       return;
     }
 
-    const entry = selectedEntry;
-    const path = selectedPath;
-
-    if (!shell || !path) {
+    const path = activePendingConflict?.path ?? selectedPath;
+    if (!shell || (!path && source !== "picker")) {
       setDocumentNotice(entry.id, {
         kind: "info",
         message: "Open or save the document before reloading it from disk.",
@@ -2184,7 +2196,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       return;
     }
 
-    if (activeSaveState === "saving") {
+    if (saveInFlightRef.current || activeSaveState === "saving") {
       setDocumentNotice(entry.id, {
         kind: "info",
         message: "Wait for the current save to finish before reloading.",
@@ -2192,233 +2204,91 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
       return;
     }
 
+    const original = markdownForEntry(entry);
+    const hasEdits = selectedDesktopFile
+      ? original !== selectedDesktopFile.savedMarkdown
+      : activeSaveState !== "saved";
     if (
-      activeSaveState !== "saved" &&
-      !window.confirm("Reload from disk and discard unsaved changes?")
-    ) {
-      return;
-    }
-
-    try {
-      const result = await shell.openFile({ path });
-      if (result.ok) {
-        if (result.kind !== "markdown") {
-          console.error("reload received non-markdown kind");
-          setEntryDesktopSaveState(entry.id, "error");
-          setDocumentNotice(entry.id, {
-            kind: "error",
-            message:
-              "Reload failed because the file is no longer Markdown. Choose a Markdown file to continue.",
-          });
-          return;
-        }
-
-        applyReloadedMarkdownFile(entry, result);
-        return;
-      }
-
-      if (result.code === "cancelled") {
-        return;
-      }
-
-      if (result.code === "permission-needed") {
-        setEntryDesktopSaveState(entry.id, "permission-needed");
-        setDocumentNotice(entry.id, noticeFromPermission(result));
-        return;
-      }
-
-      if (result.code === "error") {
-        setEntryDesktopSaveState(entry.id, "error");
-        setDocumentNotice(entry.id, {
-          kind: "error",
-          message: reloadFailureMessage(result.message),
-        });
-      }
-    } catch (error) {
-      setEntryDesktopSaveState(entry.id, "error");
-      setDocumentNotice(entry.id, {
-        kind: "error",
-        message:
-          "Reload failed before the app received a native result. Try Reload again or open the file manually.",
-      });
-      console.error("doc2md desktop reload transport failure", error);
-    }
-  }, [
-    activeSaveState,
-    applyReloadedMarkdownFile,
-    selectedEntry,
-    selectedPath,
-    setDocumentNotice,
-    setEntryDesktopSaveState,
-    shell,
-  ]);
-
-  // Reload-from-disk for documents that were loaded without a captured disk
-  // path (e.g. drag-dropped). Prompts the user via the native open dialog,
-  // then replaces the selected entry's content and registers the path so
-  // subsequent reloads do not re-prompt.
-  const handleReloadViaPicker = useCallback(async () => {
-    if (!shell || !selectedEntry) {
-      return;
-    }
-
-    const entry = selectedEntry;
-
-    if (entry.status === "pending" || entry.status === "converting") {
-      setDocumentNotice(entry.id, {
-        kind: "info",
-        message: "Finishing conversion. Try reloading again in a moment.",
-      });
-      return;
-    }
-
-    if (activeSaveState === "saving") {
-      setDocumentNotice(entry.id, {
-        kind: "info",
-        message: "Wait for the current save to finish before reloading.",
-      });
-      return;
-    }
-
-    if (
-      activeSaveState !== "saved" &&
+      hasEdits &&
       !window.confirm(
-        "Reload from disk and discard unsaved changes? Pick the source file in the next dialog.",
+        path
+          ? "Reload from disk and discard unsaved changes?"
+          : "Reload from disk and discard unsaved changes? Pick the source file in the next dialog.",
       )
-    ) {
+    )
       return;
-    }
 
+    setReloaded(null);
+    const request = Symbol();
+    latestReloadRef.current.set(entry.id, request);
+    let result: ShellResult<ShellFile>;
     try {
-      const result = await shell.openFile();
-      if (result.ok) {
-        if (result.kind !== "markdown") {
-          setEntryDesktopSaveState(entry.id, "error");
-          setDocumentNotice(entry.id, {
-            kind: "error",
-            message:
-              "Reload failed because the selected file is not Markdown. Choose the saved Markdown file instead.",
-          });
-          return;
-        }
-
-        applyReloadedMarkdownFile(entry, result);
-        return;
-      }
-
-      if (result.code === "cancelled") {
-        return;
-      }
-
-      if (result.code === "permission-needed") {
-        setEntryDesktopSaveState(entry.id, "permission-needed");
-        setDocumentNotice(entry.id, noticeFromPermission(result));
-        return;
-      }
-
-      if (result.code === "error") {
-        setEntryDesktopSaveState(entry.id, "error");
-        setDocumentNotice(entry.id, {
-          kind: "error",
-          message: reloadFailureMessage(result.message),
-        });
-      }
+      result = path ? await shell.openFile({ path }) : await shell.openFile();
     } catch (error) {
-      setEntryDesktopSaveState(entry.id, "error");
-      setDocumentNotice(entry.id, {
-        kind: "error",
-        message:
-          "Reload failed before the app received a native result. Try Reload again or open the file manually.",
-      });
-      console.error(
-        "doc2md desktop reload-via-picker transport failure",
-        error,
-      );
-    }
-  }, [
-    activeSaveState,
-    applyReloadedMarkdownFile,
-    selectedEntry,
-    setDocumentNotice,
-    setEntryDesktopSaveState,
-    shell,
-  ]);
-
-  const handleReloadConflict = useCallback(async () => {
-    if (!shell || !activePendingConflict) {
-      return;
-    }
-
-    const entry = entries.find(
-      (candidate) => candidate.id === activePendingConflict.entryId,
-    );
-    if (!entry) {
-      setDesktopNotice({
-        kind: "error",
-        message:
-          "The conflicted document is no longer available. Select another document to keep working.",
-      });
-      setPendingConflicts((current) => {
-        return omitRecordKey(current, activePendingConflict.entryId);
-      });
-      return;
-    }
-
-    selectEntry(entry.id);
-
-    try {
-      const result = await shell.openFile({ path: activePendingConflict.path });
-      if (result.ok) {
-        if (result.kind !== "markdown") {
-          console.error("conflict-reload received non-markdown kind");
-          setPendingConflicts((current) => {
-            return omitRecordKey(current, entry.id);
-          });
-          setEntryDesktopSaveState(entry.id, "error");
-          setDocumentNotice(entry.id, {
-            kind: "error",
-            message:
-              "Reload failed because the file is no longer Markdown. Choose a Markdown file to continue.",
-          });
-          return;
-        }
-
-        applyReloadedMarkdownFile(entry, result);
-        return;
-      }
-
-      if (result.code === "cancelled") {
-        return;
-      }
-
-      if (result.code === "permission-needed") {
-        setEntryDesktopSaveState(entry.id, "permission-needed");
-        setDocumentNotice(entry.id, noticeFromPermission(result));
-        return;
-      }
-
-      if (result.code === "error") {
-        setEntryDesktopSaveState(entry.id, "error");
-        setDocumentNotice(entry.id, noticeFromError(result));
-      }
-    } catch (error) {
-      setEntryDesktopSaveState(entry.id, "error");
-      setDocumentNotice(entry.id, {
-        kind: "error",
-        message:
-          "Reload failed before the app received a native result. Try Reload again or open the file manually.",
-      });
       console.error("doc2md desktop reload transport failure", error);
+      result = {
+        ok: false,
+        code: "error",
+        message: "The app could not reach the file",
+      };
     }
-  }, [
-    activePendingConflict,
-    applyReloadedMarkdownFile,
-    entries,
-    selectEntry,
-    setDocumentNotice,
-    setEntryDesktopSaveState,
-    shell,
-  ]);
+
+    // Only the most recent request for this document can replace its contents.
+    if (latestReloadRef.current.get(entry.id) !== request) return;
+    latestReloadRef.current.delete(entry.id);
+
+    // A read can outlive edits, a save, or the document itself.
+    const live = entriesRef.current.find((item) => item.id === entry.id);
+    if (
+      !live ||
+      desktopFilesRef.current[entry.id] !== selectedDesktopFile ||
+      saveInFlightRef.current
+    )
+      return;
+    if (markdownForEntry(live) !== original) {
+      setDocumentNotice(entry.id, {
+        kind: "info",
+        message:
+          "Reload cancelled because you made new edits. Your changes are still here.",
+      });
+      return;
+    }
+    if (result.ok && result.kind === "markdown") {
+      applyReloadedMarkdownFile(entry, result);
+      return;
+    }
+    if (
+      !result.ok &&
+      (result.code === "cancelled" || result.code === "conflict")
+    )
+      return;
+
+    if (result.ok) {
+      // A different file type cannot safely be overwritten as Markdown.
+      clearDocumentProblem(entry.id);
+      console.error(
+        activePendingConflict
+          ? "conflict-reload received non-markdown kind"
+          : "reload received non-markdown kind",
+      );
+      setEntryDesktopSaveState(entry.id, "error");
+      setDocumentNotice(entry.id, {
+        kind: "error",
+        message: path
+          ? "Reload failed because the file is no longer Markdown. Choose a Markdown file to continue."
+          : "Reload failed because the selected file is not Markdown. Choose the saved Markdown file instead.",
+      });
+    } else if (result.code === "permission-needed") {
+      setEntryDesktopSaveState(entry.id, "permission-needed");
+      setDocumentNotice(entry.id, noticeFromPermission(result));
+    } else if (result.code === "error") {
+      setEntryDesktopSaveState(entry.id, "error");
+      setDocumentNotice(entry.id, {
+        kind: "error",
+        message: reloadFailureMessage(result.message),
+      });
+    }
+  };
 
   const handleOverwriteConflict = useCallback(() => {
     if (!activePendingConflict) {
@@ -2446,12 +2316,10 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
 
   const handleCancelConflict = useCallback(() => {
     if (selectedEntryId) {
-      setPendingConflicts((current) => {
-        return omitRecordKey(current, selectedEntryId);
-      });
+      clearDocumentProblem(selectedEntryId);
       setEntryDesktopSaveState(selectedEntryId, "edited");
     }
-  }, [selectedEntryId, setEntryDesktopSaveState]);
+  }, [clearDocumentProblem, selectedEntryId, setEntryDesktopSaveState]);
 
   const nativeMenuHandlers = {
     onNew: handleNewDocument,
@@ -2766,6 +2634,39 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
   };
 
   const settingsContent = <>{renderDesktopSettingsControl("working", true)}</>;
+  const showReloaded =
+    reloaded?.entryId === selectedEntryId && activeSaveState === "saved";
+  const documentTitleAction = selectedPath ? (
+    <span className="instant-tooltip-anchor desktop-reload-action">
+      <button
+        type="button"
+        className="combined-icon-button"
+        aria-label="Reload from disk"
+        aria-keyshortcuts="Meta+R"
+        disabled={saveButtonBusy}
+        onClick={() => void handleReloadSelectedDocument()}
+      >
+        <RotateCw aria-hidden="true" />
+      </button>
+      <span
+        className="instant-tooltip instant-tooltip--left"
+        role="tooltip"
+        hidden={showReloaded}
+      >
+        Reload from disk (⌘R)
+      </span>
+      <span
+        role="status"
+        className={
+          showReloaded
+            ? "instant-tooltip instant-tooltip--left"
+            : "visually-hidden"
+        }
+      >
+        {showReloaded ? "Reloaded" : ""}
+      </span>
+    </span>
+  ) : null;
   const settingsActions = (
     <>
       <hr />
@@ -2786,7 +2687,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
               return;
             }
             if (shell) {
-              void handleReloadViaPicker();
+              void handleReloadSelectedDocument("picker");
               return;
             }
             handleResetEditedMarkdown();
@@ -2808,7 +2709,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
             className="instant-tooltip instant-tooltip--menu"
           >
             {selectedPath
-              ? "Reload from disk and discard unsaved changes"
+              ? "Reload from disk (⌘R)"
               : shell
                 ? "Pick the source file to reload from disk"
                 : "Discard your edits and restore the original document content"}
@@ -2858,7 +2759,11 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
         {activePendingConflict ? (
           <div className="desktop-conflict-bar">
             <span>File changed on disk.</span>
-            <button type="button" onClick={handleReloadConflict}>
+            <button
+              type="button"
+              onClick={() => void handleReloadSelectedDocument()}
+              disabled={saveButtonBusy}
+            >
               Reload
             </button>
             <button type="button" onClick={handleOverwriteConflict}>
@@ -2868,7 +2773,8 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
               Cancel
             </button>
           </div>
-        ) : visibleDesktopNotice.kind === "permission-needed" ? (
+        ) : null}
+        {visibleDesktopNotice.kind === "permission-needed" ? (
           <span>Permission needed: {visibleDesktopNotice.message}</span>
         ) : visibleDesktopNotice.kind === "error" ? (
           <span>{visibleDesktopNotice.message}</span>
@@ -2903,6 +2809,7 @@ export function useDesktopAppShellAdapter(): DesktopAppShellAdapter {
     settingsContent,
     settingsActions,
     documentTitle: desktopTitle,
+    documentTitleAction,
     renameDisabled:
       saveButtonBusy ||
       !!activePendingConflict ||
