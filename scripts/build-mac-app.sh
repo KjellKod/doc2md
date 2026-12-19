@@ -257,6 +257,10 @@ case "$CONFIGURATION" in
   *) fail "--configuration must be Debug or Release" ;;
 esac
 
+[[ -z "${XCODE_XCCONFIG_FILE:-}" ]] || fail "XCODE_XCCONFIG_FILE is not supported; unset it to preserve Polar build isolation"
+# Xcode treats even an empty exported value as a configuration-file path.
+unset XCODE_XCCONFIG_FILE
+
 PRODUCTION_POLAR_ORGANIZATION_ID="${DOC2MD_POLAR_ORGANIZATION_ID:-}"
 SANDBOX_POLAR_ORGANIZATION_ID="${DOC2MD_POLAR_SANDBOX_ORGANIZATION_ID:-}"
 

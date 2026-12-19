@@ -25,6 +25,7 @@ class ReleasePolarConfigurationTests(unittest.TestCase):
             "DOC2MD_POLAR_SANDBOX_ORGANIZATION_ID",
             "OTHER_SWIFT_FLAGS",
             "SWIFT_ACTIVE_COMPILATION_CONDITIONS",
+            "XCODE_XCCONFIG_FILE",
         ):
             build_environment.pop(name, None)
         build_environment.update(environment or {})
@@ -98,6 +99,22 @@ class ReleasePolarConfigurationTests(unittest.TestCase):
         )
 
         self.assert_fails_before_build(result, "Release builds cannot use DOC2MD_POLAR_SANDBOX")
+
+    def test_builds_reject_inherited_xcode_configuration_override(self) -> None:
+        for configuration, flags, organization_variable in (
+            ("Release", (), "DOC2MD_POLAR_ORGANIZATION_ID"),
+            ("Debug", ("--polar-sandbox",), "DOC2MD_POLAR_SANDBOX_ORGANIZATION_ID"),
+        ):
+            with self.subTest(configuration=configuration):
+                result = self.run_build_helper(
+                    "--configuration", configuration, *flags,
+                    environment={
+                        "PATH": "/usr/bin:/bin",
+                        "XCODE_XCCONFIG_FILE": "/tmp/doc2md-test-override.xcconfig",
+                        organization_variable: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+                    },
+                )
+                self.assert_fails_before_build(result, "XCODE_XCCONFIG_FILE is not supported")
 
     def test_normal_debug_build_rejects_active_sandbox_compile_condition(self) -> None:
         result = self.run_build_helper(

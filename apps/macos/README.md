@@ -164,6 +164,8 @@ The main window has a quiet native support header. Active and grace-period licen
 
 Polar activation uses a public organization UUID supplied at build time. It is not a credential. The official Mac release workflow reads `DOC2MD_POLAR_ORGANIZATION_ID` from a public GitHub repository Actions variable, passes it only to the unsigned build and plist-validation steps, and fails before packaging if it is missing or malformed. The unsigned build remains outside the `mac-release` Environment.
 
+The Mac build helper rejects an inherited `XCODE_XCCONFIG_FILE`, which could otherwise override the compiler flags that separate production and sandbox builds. Unset it before building.
+
 For direct Xcode builds, pass the setting as an assignment:
 
 ```bash
