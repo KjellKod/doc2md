@@ -1,0 +1,19 @@
+src/desktop/desktop.css
+  s_a447a8b52fb869::t_eec3910ad630f5 74-80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "c5828c2fa5841bab06b6dd9c22058e11b84269c7",
+  "prompts": {},
+  "sessions": {
+    "s_a447a8b52fb869": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f84-369e-71f0-8247-cf001f34dd32",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
