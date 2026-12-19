@@ -156,6 +156,9 @@ Help-menu third-party items have been removed: there is no longer an `Acknowledg
 
 The Help menu now hosts the licensing/status workflow items (relocated from the `doc2md` app menu): `Enter License...`, a `Monthly Update Checks` toggle, and `Check for Updates...`.
 
+The License window grows vertically to show its full status and recovery messages, including errors that appear after an activation attempt.
+An active Polar license shows a thank-you summary and its expiry date when available. Choose `Change license…` to reveal replacement-key entry, or `Cancel` to return to the summary without changing the license. Missing credentials still show the restore-key field immediately.
+
 Polar activation uses a public organization UUID supplied at build time. It is not a credential. The official Mac release workflow reads `DOC2MD_POLAR_ORGANIZATION_ID` from a public GitHub repository Actions variable, passes it only to the unsigned build and plist-validation steps, and fails before packaging if it is missing or malformed. The unsigned build remains outside the `mac-release` Environment.
 
 For direct Xcode builds, pass the setting as an assignment:

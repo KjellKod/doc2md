@@ -10,7 +10,9 @@ enum LicensePresentation {
             if let claims = entitlement.legacyClaims {
                 return "Licensed to \(licensedDisplayName(for: claims)) for \(claims.tier)."
             }
-            return "Your Polar license is active\(expiryPhrase(entitlement.expiresAt, formatter: dateFormatter))."
+            let thanks = "License active. Thanks for supporting doc2md."
+            guard let expiry = entitlement.expiresAt else { return thanks }
+            return "\(thanks) Active through \(dateFormatter.string(from: expiry))."
         case .grace(let entitlement):
             if let claims = entitlement.legacyClaims {
                 return "Licensed to \(licensedDisplayName(for: claims)) for \(claims.tier). The app remains fully usable during the grace period."
@@ -59,7 +61,9 @@ enum LicensePresentation {
 struct LicenseWindow: View {
     @ObservedObject var licenseController: LicenseController
     @State private var key = ""
+    @State private var isChangingLicense = false
     @State private var confirmation: Confirmation?
+    @FocusState private var keyEntryFocused: Bool
 
     private enum Confirmation: String, Identifiable {
         case remove
@@ -86,9 +90,12 @@ struct LicenseWindow: View {
                     .foregroundStyle(.secondary)
             }
 
-            SecureField("Polar license key", text: $key)
-                .textFieldStyle(.roundedBorder)
-                .disabled(licenseEntryDisabled)
+            if showsKeyEntry {
+                SecureField("Polar license key", text: $key)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($keyEntryFocused)
+                    .disabled(licenseEntryDisabled)
+            }
 
             if let progressText = licenseController.operation.progressText {
                 HStack(spacing: 8) {
@@ -113,14 +120,32 @@ struct LicenseWindow: View {
             }
 
             HStack(spacing: 12) {
-                Button(primaryButtonTitle) {
-                    if licenseController.entryAction.requiresReplacementConfirmation {
-                        confirmation = .replace
-                    } else {
-                        activate()
+                if showsKeyEntry {
+                    Button(primaryButtonTitle) {
+                        if licenseController.entryAction.requiresReplacementConfirmation {
+                            confirmation = .replace
+                        } else {
+                            activate()
+                        }
                     }
+                    .disabled(trimmedKey.isEmpty || licenseEntryDisabled)
+                } else {
+                    Button("Change license…") {
+                        isChangingLicense = true
+                        keyEntryFocused = true
+                    }
+                    .disabled(controlsDisabled)
                 }
-                .disabled(trimmedKey.isEmpty || licenseEntryDisabled)
+
+                if isChangingLicense && canShowActiveSummary {
+                    Button("Cancel") {
+                        key = ""
+                        isChangingLicense = false
+                        keyEntryFocused = false
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(controlsDisabled)
+                }
 
                 if licenseController.canRemovePolarLicense {
                     Button("Remove License", role: .destructive) {
@@ -134,6 +159,9 @@ struct LicenseWindow: View {
         }
         .padding(20)
         .frame(width: 520)
+        // Preserve wrapped paragraphs when AppKit sizes the hosting window,
+        // including when a recovery message appears after activation.
+        .fixedSize(horizontal: false, vertical: true)
         .confirmationDialog(
             confirmationTitle,
             isPresented: confirmationIsPresented,
@@ -166,6 +194,18 @@ struct LicenseWindow: View {
 
     private var trimmedKey: String {
         key.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var canShowActiveSummary: Bool {
+        guard case .licensed(let entitlement) = licenseController.state else { return false }
+        return entitlement.legacyClaims == nil
+            && licenseController.entryAction == .replace
+            && !licenseController.credentialStorageUnavailable
+            && !licenseController.credentialsNeedReentry
+    }
+
+    private var showsKeyEntry: Bool {
+        isChangingLicense || !canShowActiveSummary
     }
 
     private var controlsDisabled: Bool {
@@ -207,6 +247,7 @@ struct LicenseWindow: View {
         Task {
             if await licenseController.activate(key: key) {
                 key = ""
+                isChangingLicense = false
             }
         }
     }
@@ -215,6 +256,7 @@ struct LicenseWindow: View {
         Task {
             if await licenseController.replaceLicense(with: key) {
                 key = ""
+                isChangingLicense = false
             }
         }
     }

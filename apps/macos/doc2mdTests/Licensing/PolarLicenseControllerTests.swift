@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import XCTest
 
 @MainActor
@@ -6,6 +7,141 @@ final class PolarLicenseControllerTests: XCTestCase {
     private let organizationID = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let day: TimeInterval = 24 * 60 * 60
+
+    func testActiveLicenseShowsSummaryUntilChangeAndCancelRestoresSummary() async throws {
+        let controller = makeController(
+            client: ScriptedPolarClient(),
+            repository: activeRepository(expiresAt: now.addingTimeInterval(30 * day), lastValidatedAt: now)
+        )
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 360),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let view = NSHostingView(rootView: LicenseWindow(licenseController: controller))
+        window.contentView = view
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderBack(nil)
+        await waitForLayout(view) { view.frame.height < 360 && !self.hasSecureField(view) }
+
+        XCTAssertFalse(hasSecureField(view))
+        let summaryHeight = view.frame.height
+        attachScreenshot(view, name: "Active license summary")
+        // Send clicks directly to this offscreen test window, not the user's app.
+        click(window, at: NSPoint(x: 70, y: 30))
+        await waitForLayout(view) { self.hasSecureField(view) && view.frame.height > summaryHeight }
+        XCTAssertTrue(hasSecureField(view))
+        attachScreenshot(view, name: "Change license entry")
+        click(window, at: NSPoint(x: 170, y: 30))
+        await waitForLayout(view) { !self.hasSecureField(view) && view.frame.height == summaryHeight }
+        XCTAssertFalse(hasSecureField(view))
+        attachScreenshot(view, name: "Cancelled license change")
+    }
+
+    func testSuccessfulActivationHidesEntryAndMissingCredentialsRestoreIt() async {
+        let client = ScriptedPolarClient()
+        client.activationResult = .success(PolarActivationResult(
+            activationID: "test-activation",
+            snapshot: PolarLicenseSnapshot(keyStatus: .granted, expiresAt: nil)
+        ))
+        let repository = InMemoryPolarRepository()
+        let controller = makeController(client: client, repository: repository)
+        let view = NSHostingView(rootView: LicenseWindow(licenseController: controller))
+        view.frame.size = view.fittingSize
+        await waitForLayout(view) { self.hasSecureField(view) }
+
+        _ = await controller.activate(key: "test-key")
+        view.frame.size = view.fittingSize
+        await waitForLayout(view) { !self.hasSecureField(view) }
+        XCTAssertFalse(hasSecureField(view))
+
+        repository.credentials = nil
+        controller.reload()
+        view.frame.size = view.fittingSize
+        await waitForLayout(view) { self.hasSecureField(view) }
+        XCTAssertTrue(controller.credentialsNeedReentry)
+        XCTAssertEqual(controller.entryAction, .restore)
+        XCTAssertTrue(hasSecureField(view))
+        attachScreenshot(view, name: "Restore missing credentials")
+    }
+
+    private func hasSecureField(_ view: NSView) -> Bool {
+        view is NSSecureTextField || view.subviews.contains(where: hasSecureField)
+    }
+
+    private func click(_ window: NSWindow, at point: NSPoint) {
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            if let event = NSEvent.mouseEvent(
+                with: type, location: point, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                clickCount: 1, pressure: 1
+            ) {
+                window.sendEvent(event)
+            }
+        }
+    }
+
+    private func waitForLayout(
+        _ view: NSView,
+        until condition: () -> Bool,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        let deadline = Date().addingTimeInterval(2)
+        repeat {
+            view.layoutSubtreeIfNeeded()
+            if view.window == nil { view.frame.size = view.fittingSize }
+            if condition() { return }
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        } while Date() < deadline
+        XCTFail("License layout did not reach the expected state", file: file, line: line)
+    }
+
+    private func attachScreenshot(_ view: NSView, name: String) {
+        if let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            let image = NSImage(size: view.bounds.size)
+            image.addRepresentation(bitmap)
+            let attachment = XCTAttachment(image: image)
+            attachment.name = name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+    }
+
+    func testLicenseWindowGrowsToShowFullConfigurationRecoveryMessage() async {
+        let controller = makeController(
+            client: ScriptedPolarClient(),
+            repository: InMemoryPolarRepository(),
+            configuration: PolarLicenseConfiguration(organizationID: nil)
+        )
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 360),
+            styleMask: [.titled, .closable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        let view = NSHostingView(rootView: LicenseWindow(licenseController: controller))
+        window.isReleasedWhenClosed = false
+        window.contentView = view
+        await waitForLayout(view) { view.frame.height < 360 }
+        let initialHeight = view.frame.height
+
+        _ = await controller.activate(key: "test-key")
+
+        await waitForLayout(view) { view.frame.height > initialHeight }
+        let recoveryHeight = view.frame.height
+        // At the dialog's 520pt width this recovery paragraph needs at least
+        // two lines, plus the 16pt stack gap. A one-line ellipsis must not fit.
+        let twoLines = floor(NSFont.systemFont(ofSize: NSFont.systemFontSize).boundingRectForFont.height) * 2
+        XCTAssertGreaterThanOrEqual(recoveryHeight - initialHeight, twoLines + 16)
+        XCTAssertEqual(view.frame.width, 520)
+        attachScreenshot(view, name: "License configuration recovery")
+        window.close()
+    }
 
     func testActivationIsSingleFlightAndPublishesLicensedSnapshot() async {
         let log = OperationLog()

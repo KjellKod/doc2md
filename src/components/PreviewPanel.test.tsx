@@ -1511,7 +1511,6 @@ describe("PreviewPanel", () => {
   });
 
   it("replaces selection with converted paste and restores caret after insert", async () => {
-    vi.useFakeTimers();
     Object.defineProperty(document, "execCommand", {
       configurable: true,
       value: vi.fn(() => false),
@@ -1529,12 +1528,10 @@ describe("PreviewPanel", () => {
 
     expect(editor).toHaveValue("Alpha **Bold** Omega");
 
-    await act(async () => {
-      vi.runOnlyPendingTimers();
+    await waitFor(() => {
+      expect(editor.selectionStart).toBe(14);
+      expect(editor.selectionEnd).toBe(14);
     });
-
-    expect(editor.selectionStart).toBe(14);
-    expect(editor.selectionEnd).toBe(14);
   });
 
   it("shows paste conversion status while html paste conversion is queued", async () => {
