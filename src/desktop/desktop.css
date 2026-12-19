@@ -71,6 +71,13 @@
   display: inline-flex;
   flex-shrink: 0;
 }
+.desktop-reload-action .combined-icon-button:not(:hover, :focus-visible) {
+  color: var(--text-muted);
+}
+.desktop-reload-action .combined-icon-button svg {
+  width: 16px;
+  height: 16px;
+}
 .desktop-reload-action .instant-tooltip[role="status"] {
   opacity: 1;
   transform: translateY(0);
