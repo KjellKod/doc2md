@@ -1,0 +1,25 @@
+apps/macos/doc2md/Licensing/ApplicationSupportLicenseStore.swift
+  s_8cdb7c38b65307::t_aef6dfcca17e0e 50-53
+apps/macos/doc2mdTests/Licensing/PolarLicenseControllerTests.swift
+  s_8cdb7c38b65307::t_4e62f4dfb51d12 389-394,399
+  s_8cdb7c38b65307::t_278640a35d3d49 396
+apps/macos/doc2md/Licensing/LicenseController.swift
+  s_8cdb7c38b65307::t_aef6dfcca17e0e 101,116-117
+  s_8cdb7c38b65307::t_d2538bd30d15c8 118
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "1d5003e5cb96e0dea85cadd6dadf45aadbb8e438",
+  "prompts": {},
+  "sessions": {
+    "s_8cdb7c38b65307": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0735b-5b1d-7b70-8f60-4a5c89fddab8",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
