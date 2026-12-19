@@ -1,0 +1,37 @@
+apps/macos/doc2md/Licensing/LicenseWindow.swift
+  s_8cdb7c38b65307::t_ccd7521c5ff124 155
+  s_8cdb7c38b65307::t_4ba6daf88b7fc8 74
+  s_8cdb7c38b65307::t_ed804829c98078 78-90,92-97
+apps/macos/doc2mdTests/Licensing/LicenseStoreTests.swift
+  s_8cdb7c38b65307::t_251f71a56e2021 22,26
+  s_8cdb7c38b65307::t_0682e07bd22a40 6-21,23-25,27-45,216-227
+  s_8cdb7c38b65307::t_a6b7939658b248 228
+apps/macos/doc2md/Licensing/KeychainLicenseStore.swift
+  s_8cdb7c38b65307::t_5545f58bd2881d 5-8,11
+apps/macos/doc2md/Licensing/LicenseController.swift
+  s_8cdb7c38b65307::t_ccd7521c5ff124 101,114
+apps/macos/doc2md/Licensing/ApplicationSupportLicenseStore.swift
+  s_8cdb7c38b65307::t_5545f58bd2881d 49-53,55
+apps/macos/README.md
+  s_8cdb7c38b65307::t_f6317f3f086e51 163
+  s_8cdb7c38b65307::t_ccd7521c5ff124 160
+apps/macos/doc2mdTests/Licensing/PolarLicenseControllerTests.swift
+  s_8cdb7c38b65307::t_02437c5673aa76 388-393
+  s_8cdb7c38b65307::t_4ba6daf88b7fc8 11-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "fd54a2d402284e594e62e6a5a11275ac6abdfb93",
+  "prompts": {},
+  "sessions": {
+    "s_8cdb7c38b65307": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0735b-5b1d-7b70-8f60-4a5c89fddab8",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
