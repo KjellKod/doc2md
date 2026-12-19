@@ -47,7 +47,10 @@ final class ApplicationSupportLicenseStore: LicenseTokenStorage {
             .appendingPathComponent("Application Support", isDirectory: true)
 
         return applicationSupportURL
-            .appendingPathComponent("doc2md", isDirectory: true)
+            .appendingPathComponent(
+                PolarLicenseConfiguration.applicationSupportDirectoryName,
+                isDirectory: true
+            )
             .appendingPathComponent("license.doc2md")
     }
 }

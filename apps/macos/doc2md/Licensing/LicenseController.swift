@@ -3,8 +3,18 @@ import Foundation
 
 struct PolarLicenseConfiguration: Equatable {
     static let organizationIDInfoPlistName = "DOC2MDPolarOrganizationID"
-    static let recoveryURL = URL(string: "https://polar.sh/purchases")!
-    static let supportURL = URL(string: "mailto:support@doc2md.dev")!
+    static let supportURL = URL(
+        string: "mailto:support@candidtalentedge.com?subject=doc2md%20support"
+    )!
+#if DOC2MD_POLAR_SANDBOX
+    static let keychainService = "com.kjellkod.doc2md.sandbox.polar-license"
+    static let keychainAccount = "doc2md-sandbox-polar-license-credentials"
+    static let applicationSupportDirectoryName = "doc2md Sandbox"
+#else
+    static let keychainService = "com.kjellkod.doc2md.polar-license"
+    static let keychainAccount = "doc2md-polar-license-credentials"
+    static let applicationSupportDirectoryName = "doc2md"
+#endif
 
     let organizationID: UUID?
 
@@ -88,7 +98,7 @@ struct PolarRecoveryNotice: Equatable {
         var parts: [String] = []
         switch issue {
         case .activationLimit:
-            parts.append("This key has no available activation slots. Deactivate an old device in Polar, or contact support@doc2md.dev for help.")
+            parts.append("This key has no available activation slots. Open the customer portal link in your purchase email to deactivate an old device.")
         case .configurationMissing:
             parts.append("This build is missing its public Polar organization ID. Document features remain available.")
         case .invalidKey:
@@ -101,7 +111,10 @@ struct PolarRecoveryNotice: Equatable {
             break
         }
         if slotMayBeOccupied {
-            parts.append("The prior license's Polar activation slot may still be occupied. Deactivate the old device in Polar if you need that slot.")
+            parts.append("The prior license's Polar activation slot may still be occupied. Open the customer portal link in your purchase email to deactivate the old device if you need that slot.")
+        }
+        if offersSlotRecovery {
+            parts.append("If you email support, include your purchase email address.")
         }
         return parts.joined(separator: " ")
     }
