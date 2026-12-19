@@ -4,6 +4,19 @@ import XCTest
 final class PolarLicensePresentationTests: XCTestCase {
     private let expiry = Date(timeIntervalSince1970: 1_800_000_000)
 
+    func testSupportHeaderThanksActiveAndGraceLicensesAndKeepsOtherStatesHonest() {
+        let entitlement = LicenseEntitlement(expiresAt: expiry)
+        for state: LicenseState in [.licensed(entitlement), .grace(entitlement)] {
+            XCTAssertEqual(LicensePresentation.supportHeader(for: state), "Independent software, supported by you.")
+            XCTAssertFalse(state.allowsReminders)
+        }
+        XCTAssertEqual(LicensePresentation.supportHeader(for: .unlicensed), "Unlicensed · Keep independent software growing.")
+        for state: LicenseState in [.expiredReminder(entitlement), .invalid(reason: "test"), .licenseCheckFailed(reason: "test")] {
+            XCTAssertEqual(LicensePresentation.supportHeader(for: state), "\(state.displayTitle) · Keep independent software growing.")
+            XCTAssertTrue(state.allowsReminders)
+        }
+    }
+
     func testActiveLicenseWithoutExpiryThanksTheSupporter() {
         XCTAssertEqual(
             LicensePresentation.details(for: .licensed(LicenseEntitlement(expiresAt: nil))),

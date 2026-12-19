@@ -8,6 +8,46 @@ final class PolarLicenseControllerTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let day: TimeInterval = 24 * 60 * 60
 
+    func testSupportHeaderUpdatesAfterActivationReloadAndRemoval() async {
+        let client = ScriptedPolarClient()
+        client.activationResult = .success(PolarActivationResult(
+            activationID: "test-activation",
+            snapshot: PolarLicenseSnapshot(keyStatus: .granted, expiresAt: nil)
+        ))
+        let controller = makeController(client: client, repository: InMemoryPolarRepository())
+        var supportClicks = 0
+        let view = NSHostingView(rootView: LicenseSupportHeader(licenseController: controller) {
+            supportClicks += 1
+        }.frame(width: 900))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 100),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderBack(nil)
+        await waitForLayout(view) { view.frame.height < 100 }
+        let unlicensedHeight = view.frame.height
+        attachScreenshot(view, name: "Unlicensed support header")
+        click(window, at: NSPoint(x: 825, y: unlicensedHeight / 2))
+        XCTAssertEqual(supportClicks, 1)
+
+        _ = await controller.activate(key: "test-key")
+        await waitForLayout(view) { view.frame.height < unlicensedHeight }
+        let licensedHeight = view.frame.height
+        attachScreenshot(view, name: "Licensed support header")
+        click(window, at: NSPoint(x: 825, y: licensedHeight / 2))
+        XCTAssertEqual(supportClicks, 1, "Active licenses should not show the support button")
+        controller.reload()
+        XCTAssertFalse(controller.state.allowsReminders)
+
+        await controller.removeLicense()
+        await waitForLayout(view) { view.frame.height == unlicensedHeight }
+        click(window, at: NSPoint(x: 825, y: unlicensedHeight / 2))
+        XCTAssertEqual(supportClicks, 2)
+        XCTAssertEqual(controller.state, .unlicensed)
+    }
+
     func testActiveLicenseShowsSummaryUntilChangeAndCancelRestoresSummary() async throws {
         let controller = makeController(
             client: ScriptedPolarClient(),

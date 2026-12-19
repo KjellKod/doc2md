@@ -1,6 +1,17 @@
 import SwiftUI
 
 enum LicensePresentation {
+    static func supportHeader(for state: LicenseState) -> String {
+        switch state {
+        case .licensed, .grace:
+            return "Independent software, supported by you."
+        case .unlicensed:
+            return "Unlicensed · Keep independent software growing."
+        case .expiredReminder, .invalid, .licenseCheckFailed:
+            return "\(state.displayTitle) · Keep independent software growing."
+        }
+    }
+
     static func details(
         for state: LicenseState,
         dateFormatter: DateFormatter = defaultDateFormatter
@@ -55,6 +66,30 @@ enum LicensePresentation {
             return purchaser.email
         }
         return "\(displayName) <\(purchaser.email)>"
+    }
+}
+
+struct LicenseSupportHeader: View {
+    @ObservedObject var licenseController: LicenseController
+    let onSupport: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(LicensePresentation.supportHeader(for: licenseController.state))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 12)
+            if licenseController.state.allowsReminders {
+                Button("Support doc2md", action: onSupport)
+                    .help("Open license details and enter a license key")
+            }
+        }
+        .font(.callout)
+        .controlSize(.small)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .overlay(alignment: .bottom) { Divider() }
     }
 }
 

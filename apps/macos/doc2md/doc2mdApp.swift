@@ -30,7 +30,12 @@ struct Doc2mdApp: App {
     // events and bridge responses cannot be sent to the wrong window.
     var body: some Scene {
         Window("doc2md", id: "main") {
-            WebShellView(shellHost: shellHost)
+            VStack(spacing: 0) {
+                LicenseSupportHeader(licenseController: licenseController) {
+                    shellHost.menuController.showLicenseWindow()
+                }
+                WebShellView(shellHost: shellHost)
+            }
                 .onAppear {
                     // Idempotent: flushes any Finder URLs that arrived before
                     // this view appeared into the ShellHost-owned router.
