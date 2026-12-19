@@ -1,6 +1,17 @@
 import SwiftUI
 
 enum LicensePresentation {
+    static func supportHeader(for state: LicenseState) -> String {
+        switch state {
+        case .licensed, .grace:
+            return "Independent software, supported by you."
+        case .unlicensed:
+            return "Unlicensed · Keep independent software growing."
+        case .expiredReminder, .invalid, .licenseCheckFailed:
+            return "\(state.displayTitle) · Keep independent software growing."
+        }
+    }
+
     static func details(
         for state: LicenseState,
         dateFormatter: DateFormatter = defaultDateFormatter
@@ -58,6 +69,36 @@ enum LicensePresentation {
     }
 }
 
+struct LicenseSupportHeader: View {
+    @ObservedObject var licenseController: LicenseController
+    var refreshInterval: TimeInterval = 60
+    let onSupport: () -> Void
+
+    var body: some View {
+        // State is evaluated against the local clock. Time alone does not
+        // publish a controller change when a cached license leaves grace.
+        TimelineView(.periodic(from: .now, by: refreshInterval)) { _ in
+            let state = licenseController.state
+            HStack(spacing: 12) {
+                Text(LicensePresentation.supportHeader(for: state))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
+                if state.allowsReminders {
+                    Button("Support doc2md", action: onSupport)
+                        .help("Open license details and enter a license key")
+                }
+            }
+            .font(.callout)
+            .controlSize(.small)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .overlay(alignment: .bottom) { Divider() }
+        }
+    }
+}
+
 struct LicenseWindow: View {
     @ObservedObject var licenseController: LicenseController
     @State private var key = ""
@@ -111,10 +152,7 @@ struct LicenseWindow: View {
                     Label(notice.message, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.secondary)
                     if notice.offersSlotRecovery {
-                        HStack(spacing: 16) {
-                            Link("Open Polar", destination: PolarLicenseConfiguration.recoveryURL)
-                            Link("Email support", destination: PolarLicenseConfiguration.supportURL)
-                        }
+                        Link("Email support", destination: PolarLicenseConfiguration.supportURL)
                     }
                 }
             }

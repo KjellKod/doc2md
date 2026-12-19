@@ -8,6 +8,80 @@ final class PolarLicenseControllerTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
     private let day: TimeInterval = 24 * 60 * 60
 
+    func testSupportHeaderShowsExpiredActionWhenGraceEndsWithoutControllerMutation() async {
+        let expiry = now.addingTimeInterval(-7 * day)
+        var clock = now.addingTimeInterval(-1)
+        let client = ScriptedPolarClient()
+        let controller = makeController(
+            client: client,
+            repository: activeRepository(expiresAt: expiry, lastValidatedAt: expiry),
+            now: { clock }
+        )
+        var supportClicks = 0
+        let view = NSHostingView(rootView: LicenseSupportHeader(
+            licenseController: controller, refreshInterval: 0.05
+        ) { supportClicks += 1 }.frame(width: 900))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 100),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderBack(nil)
+        await waitForLayout(view) { view.frame.height < 100 }
+        let graceHeight = view.frame.height
+        XCTAssertFalse(controller.state.allowsReminders)
+
+        // Only time changes. No reload, activation, publication or network call.
+        clock = now
+        await waitForLayout(view) { view.frame.height > graceHeight }
+        click(window, at: NSPoint(x: 825, y: view.frame.height / 2))
+        XCTAssertEqual(supportClicks, 1)
+        XCTAssertTrue(controller.state.allowsReminders)
+        XCTAssertEqual(client.validateCount, 0)
+        attachScreenshot(view, name: "Support header after grace deadline")
+    }
+
+    func testSupportHeaderUpdatesAfterActivationReloadAndRemoval() async {
+        let client = ScriptedPolarClient()
+        client.activationResult = .success(PolarActivationResult(
+            activationID: "test-activation",
+            snapshot: PolarLicenseSnapshot(keyStatus: .granted, expiresAt: nil)
+        ))
+        let controller = makeController(client: client, repository: InMemoryPolarRepository())
+        var supportClicks = 0
+        let view = NSHostingView(rootView: LicenseSupportHeader(licenseController: controller) {
+            supportClicks += 1
+        }.frame(width: 900))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 100),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        window.setFrameOrigin(NSPoint(x: -10_000, y: -10_000))
+        window.orderBack(nil)
+        await waitForLayout(view) { view.frame.height < 100 }
+        let unlicensedHeight = view.frame.height
+        attachScreenshot(view, name: "Unlicensed support header")
+        click(window, at: NSPoint(x: 825, y: unlicensedHeight / 2))
+        XCTAssertEqual(supportClicks, 1)
+
+        _ = await controller.activate(key: "test-key")
+        await waitForLayout(view) { view.frame.height < unlicensedHeight }
+        let licensedHeight = view.frame.height
+        attachScreenshot(view, name: "Licensed support header")
+        click(window, at: NSPoint(x: 825, y: licensedHeight / 2))
+        XCTAssertEqual(supportClicks, 1, "Active licenses should not show the support button")
+        controller.reload()
+        XCTAssertFalse(controller.state.allowsReminders)
+
+        await controller.removeLicense()
+        await waitForLayout(view) { view.frame.height == unlicensedHeight }
+        click(window, at: NSPoint(x: 825, y: unlicensedHeight / 2))
+        XCTAssertEqual(supportClicks, 2)
+        XCTAssertEqual(controller.state, .unlicensed)
+    }
+
     func testActiveLicenseShowsSummaryUntilChangeAndCancelRestoresSummary() async throws {
         let controller = makeController(
             client: ScriptedPolarClient(),
@@ -304,6 +378,28 @@ final class PolarLicenseControllerTests: XCTestCase {
         XCTAssertNil(PolarLicenseConfiguration(rawValue: nil).organizationID)
     }
 
+    func testSupportURLUsesCandidTalentEdgeAddressAndSubject() {
+        XCTAssertEqual(
+            PolarLicenseConfiguration.supportURL.absoluteString,
+            "mailto:support@candidtalentedge.com?subject=doc2md%20support"
+        )
+    }
+
+    func testSlotRecoveryUsesCustomerPortalLinkFromPurchaseEmail() {
+        let notices: [PolarRecoveryNotice] = [
+            .activationLimit, .occupiedSlot,
+            .activationLimit.preserving(.occupiedSlot),
+            .providerUnavailable.preserving(.occupiedSlot)
+        ]
+        for notice in notices {
+            XCTAssertTrue(notice.message.contains("customer portal link in your purchase email"))
+            XCTAssertTrue(notice.message.contains("include your purchase email address"))
+            XCTAssertTrue(notice.message.contains("deactivate"))
+            XCTAssertFalse(notice.message.contains("/purchases"))
+            XCTAssertEqual(notice.message.components(separatedBy: "include your purchase email address").count, 2)
+        }
+    }
+
     func testKeychainLossKeepsCachedStateAndFreshActivationReusesSuffix() async {
         let client = ScriptedPolarClient()
         client.activationResult = .success(
@@ -525,7 +621,11 @@ final class PolarLicenseControllerTests: XCTestCase {
         XCTAssertFalse(activated)
         XCTAssertEqual(controller.recoveryNotice, .activationLimit)
         XCTAssertTrue(controller.recoveryNotice?.offersSlotRecovery == true)
-        XCTAssertTrue(controller.recoveryNotice?.message.contains("support@doc2md.dev") == true)
+        let message = controller.recoveryNotice?.message ?? ""
+        XCTAssertTrue(message.localizedCaseInsensitiveContains("purchase email"))
+        XCTAssertFalse(message.contains("support@doc2md.dev"))
+        XCTAssertFalse(message.localizedCaseInsensitiveContains("verified in the app"))
+        XCTAssertFalse(message.localizedCaseInsensitiveContains("automatically verified"))
     }
 
     func testActivationPersistenceFailureCompensatesRemoteSlotAndClearsPartialData() async {

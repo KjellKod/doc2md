@@ -2,8 +2,13 @@ import Foundation
 import Security
 
 final class KeychainLicenseStore: LicenseTokenStorage {
+#if DOC2MD_POLAR_SANDBOX
+    private let service = "com.kjellkod.doc2md.sandbox.license"
+    private let account = "doc2md-sandbox-license-token"
+#else
     private let service = "com.kjellkod.doc2md.license"
     private let account = "doc2md-license-token"
+#endif
 
     func loadToken() throws -> StoredLicenseCandidate {
         var query = baseQuery()

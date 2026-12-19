@@ -3,6 +3,46 @@ import Security
 import XCTest
 
 final class LicenseStoreTests: XCTestCase {
+    func testLegacyKeychainNamespaceMatchesBuildEnvironment() {
+        let query = KeychainLicenseStore().queryAttributesForTesting()
+#if DOC2MD_POLAR_SANDBOX
+        XCTAssertEqual(query[kSecAttrService as String] as? String, "com.kjellkod.doc2md.sandbox.license")
+        XCTAssertEqual(query[kSecAttrAccount as String] as? String, "doc2md-sandbox-license-token")
+#else
+        XCTAssertEqual(query[kSecAttrService as String] as? String, "com.kjellkod.doc2md.license")
+        XCTAssertEqual(query[kSecAttrAccount as String] as? String, "doc2md-license-token")
+#endif
+    }
+
+    func testClearingDefaultLegacyFallbackPreservesOtherEnvironmentToken() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fileManager = TemporaryApplicationSupportFileManager(root: root)
+#if DOC2MD_POLAR_SANDBOX
+        let ownDirectory = "doc2md Sandbox"
+        let otherDirectory = "doc2md"
+#else
+        let ownDirectory = "doc2md"
+        let otherDirectory = "doc2md Sandbox"
+#endif
+        let ownURL = root.appendingPathComponent(ownDirectory).appendingPathComponent("license.doc2md")
+        let otherURL = root.appendingPathComponent(otherDirectory).appendingPathComponent("license.doc2md")
+        let otherStore = ApplicationSupportLicenseStore(tokenURL: otherURL)
+        try otherStore.saveToken("other-environment-test-token")
+        let defaultStore = ApplicationSupportLicenseStore(fileManager: fileManager)
+        try defaultStore.saveToken("current-environment-test-token")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ownURL.path))
+
+        let licenseStore = LicenseStore(
+            keychainStore: InMemoryLicenseTokenStorage(candidate: .missing),
+            fallbackStore: defaultStore
+        )
+        try licenseStore.clearToken()
+
+        XCTAssertEqual(try defaultStore.loadToken(), .missing)
+        XCTAssertEqual(try otherStore.loadToken(), .available("other-environment-test-token"))
+    }
+
     func testKeychainQueryUsesNonSyncingAttribute() {
         let query = KeychainLicenseStore().queryAttributesForTesting()
 
@@ -171,5 +211,18 @@ final class LicenseStoreTests: XCTestCase {
         XCTAssertEqual(keychain.clearCount, 1)
         XCTAssertEqual(keychain.candidate, .missing)
         XCTAssertEqual(fallback.clearCount, 1)
+    }
+}
+
+private final class TemporaryApplicationSupportFileManager: FileManager, @unchecked Sendable {
+    let root: URL
+
+    init(root: URL) {
+        self.root = root
+        super.init()
+    }
+
+    override func urls(for directory: FileManager.SearchPathDirectory, in domainMask: FileManager.SearchPathDomainMask) -> [URL] {
+        [root]
     }
 }
