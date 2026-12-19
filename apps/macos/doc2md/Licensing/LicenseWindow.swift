@@ -71,25 +71,31 @@ enum LicensePresentation {
 
 struct LicenseSupportHeader: View {
     @ObservedObject var licenseController: LicenseController
+    var refreshInterval: TimeInterval = 60
     let onSupport: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(LicensePresentation.supportHeader(for: licenseController.state))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 12)
-            if licenseController.state.allowsReminders {
-                Button("Support doc2md", action: onSupport)
-                    .help("Open license details and enter a license key")
+        // State is evaluated against the local clock. Time alone does not
+        // publish a controller change when a cached license leaves grace.
+        TimelineView(.periodic(from: .now, by: refreshInterval)) { _ in
+            let state = licenseController.state
+            HStack(spacing: 12) {
+                Text(LicensePresentation.supportHeader(for: state))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 12)
+                if state.allowsReminders {
+                    Button("Support doc2md", action: onSupport)
+                        .help("Open license details and enter a license key")
+                }
             }
+            .font(.callout)
+            .controlSize(.small)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 8)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .overlay(alignment: .bottom) { Divider() }
         }
-        .font(.callout)
-        .controlSize(.small)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 8)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .overlay(alignment: .bottom) { Divider() }
     }
 }
 
@@ -146,10 +152,7 @@ struct LicenseWindow: View {
                     Label(notice.message, systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.secondary)
                     if notice.offersSlotRecovery {
-                        HStack(spacing: 16) {
-                            Link("Open Polar", destination: PolarLicenseConfiguration.recoveryURL)
-                            Link("Email support", destination: PolarLicenseConfiguration.supportURL)
-                        }
+                        Link("Email support", destination: PolarLicenseConfiguration.supportURL)
                     }
                 }
             }

@@ -157,9 +157,10 @@ Help-menu third-party items have been removed: there is no longer an `Acknowledg
 The Help menu now hosts the licensing/status workflow items (relocated from the `doc2md` app menu): `Enter License...`, a `Monthly Update Checks` toggle, and `Check for Updates...`.
 
 The License window grows vertically to show its full status and recovery messages, including errors that appear after an activation attempt.
+Activation-slot recovery directs customers to the customer portal link in their purchase email, which belongs to the correct merchant and Polar environment. The same notice offers `Email support`, addressed to `support@candidtalentedge.com` with the subject `doc2md support`.
 An active Polar license shows a thank-you summary and its expiry date when available. Choose `Change license…` to reveal replacement-key entry, or `Cancel` to return to the summary without changing the license. Missing credentials still show the restore-key field immediately.
 
-The main window has a quiet native support header. Active and grace-period licenses receive a thank-you; other states show their status and `Support doc2md`, which opens the existing License window. Cached licensed status remains visible while offline. This header never opens checkout or blocks document work.
+The main window has a quiet native support header. Active and grace-period licenses show `Independent software, supported by you.`; other states show their status and `Support doc2md`, which opens the existing License window. Cached licensed status remains visible while offline. The header checks the local state once per minute so expiry appears without requiring another action. This header never opens checkout or blocks document work.
 
 Polar activation uses a public organization UUID supplied at build time. It is not a credential. The official Mac release workflow reads `DOC2MD_POLAR_ORGANIZATION_ID` from a public GitHub repository Actions variable, passes it only to the unsigned build and plist-validation steps, and fails before packaging if it is missing or malformed. The unsigned build remains outside the `mac-release` Environment.
 

@@ -46,8 +46,13 @@ final class ApplicationSupportLicenseStore: LicenseTokenStorage {
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Application Support", isDirectory: true)
 
+#if DOC2MD_POLAR_SANDBOX
+        let directoryName = "doc2md Sandbox"
+#else
+        let directoryName = "doc2md"
+#endif
         return applicationSupportURL
-            .appendingPathComponent("doc2md", isDirectory: true)
+            .appendingPathComponent(directoryName, isDirectory: true)
             .appendingPathComponent("license.doc2md")
     }
 }
