@@ -1,0 +1,31 @@
+apps/macos/doc2md/doc2mdApp.swift
+  s_8cdb7c38b65307::t_331d8ba022d7bd 33,35-38
+  s_8cdb7c38b65307::t_094f458b8ef406 34
+apps/macos/doc2mdTests/Licensing/PolarLicensePresentationTests.swift
+  s_8cdb7c38b65307::t_331d8ba022d7bd 7-13,15-19
+  s_8cdb7c38b65307::t_89d8180c78117e 14
+apps/macos/doc2md/Licensing/LicenseWindow.swift
+  s_8cdb7c38b65307::t_094f458b8ef406 73,78,82
+  s_8cdb7c38b65307::t_331d8ba022d7bd 4-14,72,74-77,79-81,83-93
+  s_8cdb7c38b65307::t_df315038fd41ce 94-95
+apps/macos/doc2mdTests/Licensing/PolarLicenseControllerTests.swift
+  s_8cdb7c38b65307::t_ba22b1bd466886 11-50
+apps/macos/README.md
+  s_8cdb7c38b65307::t_331d8ba022d7bd 162-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "73429bdda27d938c285a83ddee030388343cdd8f",
+  "prompts": {},
+  "sessions": {
+    "s_8cdb7c38b65307": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a0735b-5b1d-7b70-8f60-4a5c89fddab8",
+        "model": "gpt-6-astra"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
