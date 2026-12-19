@@ -98,7 +98,7 @@ struct PolarRecoveryNotice: Equatable {
         var parts: [String] = []
         switch issue {
         case .activationLimit:
-            parts.append("This key has no available activation slots. Open the customer portal link in your purchase email to deactivate an old device, or email support and include your purchase email address.")
+            parts.append("This key has no available activation slots. Open the customer portal link in your purchase email to deactivate an old device.")
         case .configurationMissing:
             parts.append("This build is missing its public Polar organization ID. Document features remain available.")
         case .invalidKey:
@@ -112,6 +112,9 @@ struct PolarRecoveryNotice: Equatable {
         }
         if slotMayBeOccupied {
             parts.append("The prior license's Polar activation slot may still be occupied. Open the customer portal link in your purchase email to deactivate the old device if you need that slot.")
+        }
+        if offersSlotRecovery {
+            parts.append("If you email support, include your purchase email address.")
         }
         return parts.joined(separator: " ")
     }

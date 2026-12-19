@@ -386,10 +386,17 @@ final class PolarLicenseControllerTests: XCTestCase {
     }
 
     func testSlotRecoveryUsesCustomerPortalLinkFromPurchaseEmail() {
-        for notice in [PolarRecoveryNotice.activationLimit, .occupiedSlot] {
+        let notices: [PolarRecoveryNotice] = [
+            .activationLimit, .occupiedSlot,
+            .activationLimit.preserving(.occupiedSlot),
+            .providerUnavailable.preserving(.occupiedSlot)
+        ]
+        for notice in notices {
             XCTAssertTrue(notice.message.contains("customer portal link in your purchase email"))
+            XCTAssertTrue(notice.message.contains("include your purchase email address"))
             XCTAssertTrue(notice.message.contains("deactivate"))
             XCTAssertFalse(notice.message.contains("/purchases"))
+            XCTAssertEqual(notice.message.components(separatedBy: "include your purchase email address").count, 2)
         }
     }
 
