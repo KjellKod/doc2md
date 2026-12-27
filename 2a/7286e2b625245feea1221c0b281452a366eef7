@@ -1,0 +1,29 @@
+apps/macos/THIRD_PARTY_NOTICES.md
+  s_a447a8b52fb869::t_ec84a993331634 49,52-53,73,79,100,105-107,166,177,186-188,194,210
+package-lock.json
+  s_3dfb02fac595a9::t_df99a9ec7fbf2e 2807-2809,2819
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2a7286e2b625245feea1221c0b281452a366eef7",
+  "prompts": {},
+  "sessions": {
+    "s_3dfb02fac595a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a27f84-369e-71f0-8247-cf001f34dd32",
+        "model": "unknown"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    },
+    "s_a447a8b52fb869": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a27f84-369e-71f0-8247-cf001f34dd32",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "KjellKod <kjell.hedstrom@gmail.com>"
+    }
+  }
+}
